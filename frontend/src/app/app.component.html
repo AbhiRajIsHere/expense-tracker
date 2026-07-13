@@ -1,0 +1,76 @@
+<main class="app">
+  <header class="topbar">
+    <h1>💰 Expense Tracker</h1>
+    @if (auth.isLoggedIn()) {
+      <div class="user">
+        <span>{{ auth.email() }}</span>
+        <button class="link" (click)="logout()">Logout</button>
+      </div>
+    }
+  </header>
+
+  @if (!auth.isLoggedIn()) {
+    <!-- ---------- Auth ---------- -->
+    <section class="card auth-card">
+      <div class="tabs">
+        <button [class.active]="mode() === 'login'" (click)="mode.set('login')">Login</button>
+        <button [class.active]="mode() === 'register'" (click)="mode.set('register')">Register</button>
+      </div>
+      <form (ngSubmit)="submitAuth()">
+        <input type="email" name="email" placeholder="Email" [(ngModel)]="email" required />
+        <input type="password" name="password" placeholder="Password (min 6 chars)" [(ngModel)]="password" required />
+        @if (authError()) { <p class="error">{{ authError() }}</p> }
+        <button type="submit" class="primary">
+          {{ mode() === 'login' ? 'Login' : 'Create account' }}
+        </button>
+      </form>
+    </section>
+  } @else {
+    <!-- ---------- Summary ---------- -->
+    @if (summary(); as s) {
+      <section class="card summary">
+        <div class="total">
+          <span class="label">This month</span>
+          <span class="value">₹{{ s.monthTotal | number: '1.2-2' }}</span>
+        </div>
+        <div class="breakdown">
+          @for (c of s.byCategory; track c.category) {
+            <span class="chip">{{ c.category }}: ₹{{ c.total | number: '1.0-0' }}</span>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- ---------- Add expense ---------- -->
+    <section class="card">
+      <form class="add-form" (ngSubmit)="addExpense()">
+        <input type="text" name="title" placeholder="Title" [(ngModel)]="title" required />
+        <input type="number" name="amount" placeholder="Amount" [(ngModel)]="amount" min="0.01" step="0.01" required />
+        <select name="category" [(ngModel)]="category">
+          @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
+        </select>
+        <button type="submit" class="primary">Add</button>
+      </form>
+    </section>
+
+    <!-- ---------- List ---------- -->
+    <section class="card">
+      @if (expenses().length === 0) {
+        <p class="empty">No expenses yet. Add your first one above.</p>
+      } @else {
+        <ul class="list">
+          @for (e of expenses(); track e.id) {
+            <li>
+              <div class="info">
+                <span class="etitle">{{ e.title }}</span>
+                <span class="meta">{{ e.category }} · {{ e.date | date: 'mediumDate' }}</span>
+              </div>
+              <span class="amt">₹{{ e.amount | number: '1.2-2' }}</span>
+              <button class="del" (click)="deleteExpense(e.id)" aria-label="Delete">✕</button>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</main>
