@@ -1,0 +1,44 @@
+/* Shares card, form and button styles with app.component.css; undo its page-level :host rules. */
+:host {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  background: none;
+}
+
+/* ---------- AI assistant ---------- */
+.assistant-head { display: flex; align-items: center; justify-content: space-between; }
+.assistant-head h2 { font-size: 1.1rem; margin: 0; }
+.badge {
+  background: #dcfce7;
+  color: #166534;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.badge.offline { background: #f3f4f6; color: #4b5563; }
+.hint { font-size: 0.85rem; color: #6b7280; margin: 0.4rem 0 0.8rem; }
+.docs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.8rem; }
+.upload {
+  border: 1px dashed #93c5fd;
+  color: #2563eb;
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.upload.busy { opacity: 0.6; cursor: progress; }
+.upload input { display: none; }
+.chip.doc { display: inline-flex; align-items: center; gap: 0.3rem; }
+.chip.doc .del { font-size: 0.8rem; padding: 0; }
+.ask-form { flex-direction: row; }
+.ask-form input { flex: 1; }
+.primary:disabled { opacity: 0.6; cursor: progress; }
+.examples { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin: 0.4rem 0; }
+.examples .link { padding: 0; font-size: 0.8rem; }
+.answer { margin-top: 0.8rem; border-top: 1px solid #f0f0f3; padding-top: 0.8rem; }
+.answer-text { white-space: pre-wrap; margin: 0 0 0.6rem; line-height: 1.5; }
+.sources { margin: 0; padding-left: 1.1rem; font-size: 0.8rem; color: #4b5563; }
+.sources li { margin-bottom: 0.4rem; }
+.snippet { display: block; color: #6b7280; }

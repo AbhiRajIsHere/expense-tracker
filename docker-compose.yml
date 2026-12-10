@@ -1,0 +1,27 @@
+# docker compose up --build   ->  app on http://localhost:4200, API + Swagger on http://localhost:5080/swagger
+# AI keys come from a .env file next to this one (see .env.example). With no key the API runs in Offline mode.
+services:
+  api:
+    build: ./backend
+    ports:
+      - "5080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # enables Swagger; use Production when deploying
+      AI__Provider: ${AI_PROVIDER:-}
+      AI__OpenAI__ApiKey: ${OPENAI_API_KEY:-}
+      AI__AzureOpenAI__Endpoint: ${AZURE_OPENAI_ENDPOINT:-}
+      AI__AzureOpenAI__ApiKey: ${AZURE_OPENAI_API_KEY:-}
+      AI__AzureOpenAI__ChatDeployment: ${AZURE_OPENAI_CHAT_DEPLOYMENT:-gpt-4o-mini}
+      AI__AzureOpenAI__EmbeddingDeployment: ${AZURE_OPENAI_EMBEDDING_DEPLOYMENT:-text-embedding-3-small}
+    volumes:
+      - api-data:/data
+
+  web:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - api
+
+volumes:
+  api-data:

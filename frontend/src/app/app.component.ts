@@ -1,13 +1,14 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AssistantComponent } from './assistant.component';
 import { AuthService } from './auth.service';
 import { ExpenseService } from './expense.service';
 import { Expense, Summary } from './models';
 
 @Component({
   selector: 'app-root',
-  imports: [FormsModule, DatePipe, DecimalPipe],
+  imports: [FormsModule, DatePipe, DecimalPipe, AssistantComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
 })
@@ -28,7 +29,8 @@ export class AppComponent {
   // --- new-expense form ---
   title = '';
   amount: number | null = null;
-  category = 'Food';
+  // 'Auto' lets the API pick the category with OpenAI / Azure OpenAI.
+  category = 'Auto';
   categories = ['Food', 'Travel', 'Bills', 'Shopping', 'Health', 'General'];
 
   constructor() {
@@ -66,6 +68,7 @@ export class AppComponent {
       .subscribe(() => {
         this.title = '';
         this.amount = null;
+        this.category = 'Auto';
         this.refresh();
       });
   }

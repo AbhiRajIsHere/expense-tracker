@@ -19,3 +19,8 @@ dist/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Secrets (AI keys) and local tool output
+.env
+.playwright-mcp/
+TestResults/

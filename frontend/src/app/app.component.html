@@ -47,11 +47,15 @@
         <input type="text" name="title" placeholder="Title" [(ngModel)]="title" required />
         <input type="number" name="amount" placeholder="Amount" [(ngModel)]="amount" min="0.01" step="0.01" required />
         <select name="category" [(ngModel)]="category">
+          <option value="Auto">✨ Auto (AI)</option>
           @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
         </select>
         <button type="submit" class="primary">Add</button>
       </form>
     </section>
+
+    <!-- ---------- AI assistant (RAG) ---------- -->
+    <app-assistant />
 
     <!-- ---------- List ---------- -->
     <section class="card">

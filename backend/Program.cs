@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using ExpenseTracker.Api;
+using ExpenseTracker.Api.Ai;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -17,6 +18,18 @@ builder.Services.AddDbContext<AppDbContext>(opt =>
     opt.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=expenses.db"));
 
 builder.Services.AddScoped<TokenService>();
+
+// --- AI: OpenAI, Azure OpenAI, or Offline (no key) chosen from the "AI" config section ---
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<IConfiguration>().GetSection("AI").Get<AiOptions>() ?? new AiOptions());
+builder.Services.AddSingleton<IAiService>(sp =>
+{
+    var options = sp.GetRequiredService<AiOptions>();
+    return options.ResolveProvider() == AiProviders.Offline
+        ? new OfflineAiService()
+        : new OpenAiService(options);
+});
+builder.Services.AddScoped<RagService>();
 
 var jwt = builder.Configuration.GetSection("Jwt");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -62,7 +75,13 @@ var app = builder.Build();
 
 // Create the database on first run.
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureCreated();
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+    DatabaseUpgrade.AddMissingTables(db);
+    var ai = scope.ServiceProvider.GetRequiredService<IAiService>();
+    app.Logger.LogInformation("AI provider: {Provider}", ai.Provider);
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -76,12 +95,7 @@ app.UseAuthorization();
 
 // Helper: read the signed-in user's id from the JWT.
 // Depending on claim mapping, the subject arrives as "sub" or as NameIdentifier.
-static int GetUserId(ClaimsPrincipal user)
-{
-    var id = user.FindFirstValue(JwtRegisteredClaimNames.Sub)
-             ?? user.FindFirstValue(ClaimTypes.NameIdentifier);
-    return int.Parse(id ?? throw new UnauthorizedAccessException());
-}
+static int GetUserId(ClaimsPrincipal user) => user.GetUserId();
 
 // ---------------- Auth ----------------
 var auth = app.MapGroup("/api/auth");
@@ -124,13 +138,28 @@ expenses.MapGet("/", async (ClaimsPrincipal user, AppDbContext db) =>
     return Results.Ok(list);
 });
 
-expenses.MapPost("/", async (ExpenseRequest req, ClaimsPrincipal user, AppDbContext db) =>
+// Category "Auto" (or empty) asks the AI to pick one; any AI failure falls back to "General".
+static async Task<string> ResolveCategoryAsync(string? requested, string title, IAiService ai, ILogger logger)
+{
+    if (!string.IsNullOrWhiteSpace(requested) && requested != Categories.Auto) return requested;
+    try
+    {
+        return await ai.CategorizeAsync(title, Categories.All);
+    }
+    catch (Exception ex)
+    {
+        logger.LogWarning(ex, "AI categorization failed; using {Fallback}", Categories.Fallback);
+        return Categories.Fallback;
+    }
+}
+
+expenses.MapPost("/", async (ExpenseRequest req, ClaimsPrincipal user, AppDbContext db, IAiService ai, ILogger<Program> logger) =>
 {
     var expense = new Expense
     {
         Title = req.Title,
         Amount = req.Amount,
-        Category = string.IsNullOrWhiteSpace(req.Category) ? "General" : req.Category,
+        Category = await ResolveCategoryAsync(req.Category, req.Title, ai, logger),
         Date = req.Date == default ? DateTime.UtcNow : req.Date,
         UserId = GetUserId(user)
     };
@@ -140,7 +169,7 @@ expenses.MapPost("/", async (ExpenseRequest req, ClaimsPrincipal user, AppDbCont
         new ExpenseResponse(expense.Id, expense.Title, expense.Amount, expense.Category, expense.Date));
 });
 
-expenses.MapPut("/{id:int}", async (int id, ExpenseRequest req, ClaimsPrincipal user, AppDbContext db) =>
+expenses.MapPut("/{id:int}", async (int id, ExpenseRequest req, ClaimsPrincipal user, AppDbContext db, IAiService ai, ILogger<Program> logger) =>
 {
     var uid = GetUserId(user);
     var expense = await db.Expenses.FirstOrDefaultAsync(e => e.Id == id && e.UserId == uid);
@@ -148,7 +177,7 @@ expenses.MapPut("/{id:int}", async (int id, ExpenseRequest req, ClaimsPrincipal 
 
     expense.Title = req.Title;
     expense.Amount = req.Amount;
-    expense.Category = string.IsNullOrWhiteSpace(req.Category) ? "General" : req.Category;
+    expense.Category = await ResolveCategoryAsync(req.Category, req.Title, ai, logger);
     expense.Date = req.Date;
     await db.SaveChangesAsync();
     return Results.NoContent();
@@ -181,4 +210,9 @@ expenses.MapGet("/summary", async (ClaimsPrincipal user, AppDbContext db) =>
     return Results.Ok(new SummaryResponse(monthExpenses.Sum(e => e.Amount), byCategory));
 });
 
+app.MapAiEndpoints();
+
 app.Run();
+
+// Lets the integration tests start the API with WebApplicationFactory<Program>.
+public partial class Program { }
